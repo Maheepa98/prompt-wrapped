@@ -1,0 +1,13 @@
+.DS_Store
+node_modules/
+.env*
+*.zip
+*.csv
+*.json
+*.heic
+*.jpeg
+*.jpg
+*.webp
+*.png
+!assets/run.jpg
+!assets/social.jpg

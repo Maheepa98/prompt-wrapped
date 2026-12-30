@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Prompt Wrapped — Your year in AI</title>
+<meta name="description" content="Create a personalised AI year in review. Add prompt counts, place widgets on your photo and save your story.">
+<meta name="theme-color" content="#f3f3f6">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Prompt Wrapped — Your year in AI">
+<meta property="og:description" content="Turn your AI prompt counts into a photo story. Try the demo or make your own on mobile or desktop.">
+<meta property="og:image" content="https://prompt-pace.sacredlens512.chatgpt.site/assets/social.jpg">
+<meta property="og:image:alt" content="Prompt Wrapped with a sample story showing 9,394 prompts.">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="mark.svg"><link rel="stylesheet" href="style.css"></head>
+<body>
+<header class="head"><div class="wrap between"><div class="brand"><img src="mark.svg" width="32" alt="">Prompt Wrapped</div><div class="flex"><button id="privacy">Privacy</button><button id="link" aria-label="Share link" class="secondary"><span>Share link</span></button></div></div></header>
+<main class="wrap">
+<section id="counts">
+<div class="between"><h1>Your AI mix</h1><select aria-label="Year" id="year"></select></div>
+<p class="intro">Count each message you sent, including follow-ups.</p>
+<div class="between note"><b id="tag">Demo data</b><button id="clear">Start fresh</button></div>
+<div id="fields"></div>
+<div class="actions"><button id="add" class="card">Add platform</button><button id="import" class="card">Import counts</button></div>
+<div class="between summary"><div><span id="label">Total prompts</span><b id="total" aria-live="polite"></b></div><span id="included"></span></div>
+<button id="create" class="primary">Create story</button>
+<p class="fine" id="guide">Your photos and counts stay in this browser.</p>
+</section>
+<section id="editor">
+<div class="between editorhead"><button id="back">Counts</button><h2>Your story</h2><div class="flex"><button id="undo" disabled>Undo</button><button id="reset">Reset</button></div></div>
+<canvas id="photo" width="1080" height="1920" tabindex="0" aria-label="Story preview. Drag a widget to place it, or tap to select and use arrow keys."></canvas>
+<div role="status" id="hint">Drag a widget to move it.</div>
+<div id="tools"></div>
+<button class="primary" id="save">Save story</button>
+<input type="file" id="upload" accept="image/png,image/jpeg,image/webp,image/avif" hidden>
+</section></main>
+<dialog id="sheet" aria-labelledby="title"><header class="between"><h2 id="title"></h2><button id="done">Done</button></header><div id="content"></div></dialog>
+<div id="toast" role="status" hidden></div>
+<script src="icons.js"></script><script src="counts.js"></script><script src="editor.js"></script><script src="app.js"></script>
+</body></html>
