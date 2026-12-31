@@ -1,6 +1,6 @@
 # Prompt Wrapped
 
-[![Prompt Wrapped. Your year in prompts. A sample photo story showing 9,394 demo prompts.](assets/social.jpg)](https://maheepa98.github.io/prompt-wrapped/)
+[![Prompt Wrapped banner with three sample photo stories showing AI prompt counts.](assets/banner-2026.jpg)](https://maheepa98.github.io/prompt-wrapped/)
 
 **[Make your story](https://maheepa98.github.io/prompt-wrapped/)** · Free to use and share · No account required
 
