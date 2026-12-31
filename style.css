@@ -9,8 +9,8 @@ h2{font-size:1.4rem;letter-spacing:-.04em}
 button,select,input{font:inherit;color:inherit;min-height:44px;min-width:0;padding:0;border:0;background:none;border-radius:13px}
 button,select{cursor:pointer}button{font-size:.93rem;font-weight:700;letter-spacing:-.025em}button:active{transform:scale(.98)}button:disabled{cursor:default;opacity:.45}
 button:focus-visible,select:focus-visible,input:focus-visible,canvas:focus-visible,a:focus-visible{outline:3px solid #1f65c9;outline-offset:2px}
-button:hover:not(:disabled){color:var(--rust)}.primary{width:100%;min-height:54px;background:var(--orange);color:#18100c;font-size:1.04rem;border-radius:50px}
-.primary:hover:not(:disabled){background:#ff7944;color:#18100c}
+@media(hover:hover){button:hover:not(:disabled){color:var(--rust)}}.primary{width:100%;min-height:54px;background:var(--orange);color:#18100c;font-size:1.04rem;border-radius:50px}
+@media(hover:hover){.primary:hover:not(:disabled){background:#ff7944;color:#18100c}}
 svg{display:block;width:22px;height:22px;flex:none}
 .between,.flex,.brand,.card,.row{display:flex;align-items:center;gap:12px}.between{justify-content:space-between}.flex{gap:17px}.wrap{margin:auto;width:min(100% - 64px,960px)}
 .head{border-bottom:1px solid var(--line)}.head>.wrap{height:76px}.brand{gap:6px;font-size:1.42rem;font-weight:700;letter-spacing:-.055em}
@@ -66,4 +66,14 @@ dialog::backdrop{background:#12141b59}dialog header{position:sticky;background:v
  .head>.wrap{width:calc(100% - 20px)}
  .brand{gap:3px}
  .actions .card{font-size:.75rem}
+}
+#reset,#undo,#back,#done{min-width:44px}
+#toast{display:flex;align-items:center;gap:14px}#toast button{color:#ffb48f;min-width:44px;margin:-8px -8px -8px 0}
+.chips{display:flex;flex-wrap:wrap;gap:8px}.chips .wide{width:auto;margin:0;padding:7px 15px;min-height:44px}
+#content .nudge button:first-child:not(.active){color:inherit}
+@media(min-width:761px){.live dialog{margin:auto auto auto max(32px,calc(50vw - 480px));width:min(440px,calc(50vw - 40px))}.live dialog::backdrop{background:transparent}}
+@media(max-width:760px){
+ .live.editing dialog::backdrop{background:transparent}.live.editing #editor>:not(#photo){visibility:hidden}
+ .live.editing #photo{position:fixed;z-index:1;top:12px;left:50%;transform:translateX(-50%);width:auto;height:min(calc(100dvh - var(--sheet,50dvh) - 24px),620px);max-width:calc(100% - 36px)}
+ .live dialog{max-height:62dvh}
 }

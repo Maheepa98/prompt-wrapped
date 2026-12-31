@@ -12,8 +12,8 @@ const icon=k=>'<svg aria-hidden="true" fill="none" stroke="currentColor" stroke-
 for(const id of ['add','import','undo','link'])$(id).insertAdjacentHTML('afterbegin',icon(id))
 function node(parent,tag,text='',cl=''){const n=document.createElement(tag);n.textContent=text;n.className=cl;parent.append(n);return n}
 let timer;
-function notice(msg){$('toast').textContent=msg;$('toast').hidden=false;clearTimeout(timer);timer=setTimeout(()=>$('toast').hidden=true,3500)}
-function mark(p,n){const m=node(p,'span','','mark');if(Object.hasOwn(platformMarks,n))m.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24"><path fill="currentColor" fill-rule="evenodd" d="'+platformMarks[n]+'"/></svg>';else m.textContent=n[0].toUpperCase()}
+function notice(msg,undo){$('toast').textContent=msg;if(undo)button($('toast'),'Undo',()=>{undo();$('toast').hidden=true});$('toast').hidden=false;clearTimeout(timer);timer=setTimeout(()=>$('toast').hidden=true,undo?7000:3500)}
+function mark(p,n){const m=node(p,'span','','mark');if(Object.hasOwn(platformMarks,n))m.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24"><path fill="currentColor" fill-rule="evenodd" d="'+platformMarks[n]+'"/></svg>';else m.textContent=[...n][0].toUpperCase()}
 function empty(name){counts[name]=null;delete monthly[name];sources[name]='Counted'}
 function clearDemo(){names.filter(k=>sources[k]==='Demo').forEach(empty)}
 function resetCounts(){names.forEach(empty);model={pos:initial(),list:[...presets.Minimal],selected:null};historyStack=[];$('undo').disabled=true;render()}
@@ -27,13 +27,13 @@ function render(){
  const h=button(r,'Find my count',()=>tips(n),'help');h.insertAdjacentHTML('beforeend',icon('info'));h.setAttribute('aria-label','Find my count for '+n);
  }
  if(!list.length){node($('fields'),'p','Add a platform to start. Leave missing counts blank. Use 0 only if you sent no messages.','warning')}
- $('total').textContent=list.length?fmt(all()):'—';$('tag').textContent=sample()?'Demo data':'Your data';$('clear').textContent=sample()?'Start fresh':'Clear counts';$('clear').disabled=!list.length;
+ $('total').textContent=list.length?fmt(all()):'—';$('tag').textContent=sample()?'Demo data':list.length?'Your data':'No counts yet';$('clear').textContent=sample()?'Start fresh':'Clear counts';$('clear').disabled=!list.length;
  $('label').textContent=({'Estimated':'Estimated prompts','At least':'At least'})[statusLabel()]||'Total prompts';
  $('included').textContent=list.length+' platform'+(list.length===1?'':'s');
  $('create').disabled=$('save').disabled=!list.length;
  $('tools').querySelectorAll('button').forEach(b=>b.disabled=!list.length&&b.id!=='photoTools');
  if(!hasPace()){model.list=model.list.filter(k=>k!=='Monthly pace');if(!model.list.length)model.list=[...presets.Minimal];model.selected=null;historyStack=[];$('undo').disabled=true}
- draw()
+ draw();persist()
 }
 function add(){
  openPanel('Add platform','Choose a tool or enter a custom name.');
@@ -56,35 +56,39 @@ function put(n,val,series,quality){
  counts[n]=val;sources[n]=quality;
  if(series)monthly[n]=series;else delete monthly[n]
 }
-function edit(n,tab=0){
+function edit(n,tab=sources[n]!=='Demo'&&monthly[n]?1:0){
+ const draft=drafts[n+tab];
  openPanel(n+' · '+year,sources[n]==='Demo'?'Sample numbers are shown. Saving your own count clears the demo set.':'Choose one source. Saving replaces this platform’s previous count.');
  const tabs=node(content,'div','','row');['Year','Months','Import'].forEach((m,i)=>button(tabs,m,()=>i===2?importPanel():edit(n,i),tab===i?'active':''));
  button(content,'Find my count',()=>tips(n),'wide');
  const inputs=[],real=sources[n]!=='Demo';
  const grid=tab?node(content,'div','','months'):content;
- for(let j=0;j<(tab?12:1);j++){const l=node(grid,'label',tab?importer.months[j]:'Prompts in '+year);let field=node(l,'input');field.inputMode='numeric';field.placeholder=tab?'—':'Enter a total';field.maxLength=7;field.value=real?((tab?monthly[n]?.[j]:counts[n])??''):'';inputs.push(field)}
+ for(let j=0;j<(tab?12:1);j++){const l=node(grid,'label',tab?importer.months[j]:'Prompts in '+year);let field=node(l,'input');field.inputMode='numeric';field.placeholder=tab?'—':'Enter a total';field.maxLength=12;field.value=draft?draft.values[j]:real?((tab?monthly[n]?.[j]:counts[n])??''):'';inputs.push(field)}
  const l=node(content,'label','How complete is this count?'),s=node(l,'select');
- for(const x of ['Counted','Partial','Estimate'])s.add(new Option(x,x));if(real&&sources[n])s.value=sources[n];
+ for(const x of ['Counted','Partial','Estimate'])s.add(new Option(x,x));if(draft)s.value=draft.quality;else if(real&&sources[n])s.value=sources[n];
+ // Typed values survive switching tabs or opening the help sheet.
+ const keep=()=>drafts[n+tab]={values:inputs.map(f=>f.value),quality:s.value};inputs.forEach(f=>f.oninput=keep);s.onchange=keep;
  node(content,'p',tab?'Blank months are unknown. A monthly chart needs all twelve entries.':'Partial means some records are missing. Use Estimate for approximate numbers.','tip');
  const err=node(content,'div','','error');err.role='alert';
- button(content,'Use count',()=>{try{let a=inputs.map(f=>importer.count(f.value));if(a.every(x=>x===null))throw Error('Enter a count first.');const partial=a.includes(null);clearDemo();put(n,a.reduce((x,y)=>x+(y||0),0),tab?a:null,partial&&s.value!=='Estimate'?'Partial':s.value);sheet.close();render()}catch(e){err.textContent=e.message}},'primary');
- if(counts[n]!=null)button(content,'Remove platform',()=>{empty(n);sheet.close();render()},'wide');
+ button(content,'Use count',()=>{try{let a=inputs.map(f=>importer.count(f.value));if(a.every(x=>x===null))throw Error('Enter a count first.');const partial=a.includes(null);const total=a.reduce((x,y)=>x+(y||0),0),same=!tab&&real&&monthly[n]&&total===counts[n];clearDemo();put(n,total,tab?a:same?monthly[n]:null,partial&&s.value!=='Estimate'?'Partial':s.value);sheet.close();render()}catch(e){err.textContent=e.message}},'primary');
+ if(counts[n]!=null)button(content,'Remove platform',()=>{const old=[counts[n],monthly[n],sources[n]];empty(n);sheet.close();render();notice(n+' removed',()=>{put(n,...old);render()})},'wide');
 }
 function download(blob,filename){const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000)}
 function importPanel(){
- openPanel('Import counts','Use our monthly CSV template or a compatible ChatGPT or Claude conversations.json. Unzip your export first.');
+ openPanel('Import counts','Use our monthly CSV template, or the conversations file from a ChatGPT or Claude export. Unzip it first. If it came in several parts, select them all together.');
  node(content,'p','Files are read on this device. Only dated user messages in '+year+' are counted, using your local time. Deleted chats and missing records can affect the result.','warning');
- const pick=node(content,'input');pick.type='file';pick.accept='.json,.csv';pick.setAttribute('aria-label','Import counts file');
+ const pick=node(content,'input');pick.type='file';pick.multiple=true;pick.accept='.json,.csv,application/json,text/csv';pick.setAttribute('aria-label','Import counts file');
  const err=node(content,'div','','error');err.role='alert';
  button(content,'Download blank CSV',()=>download(new Blob([importer.csv(importer.blank(),year)],{type:'text/csv'}),'prompt-wrapped-'+year+'.csv'),'wide');
  button(content,'Enter manually',add,'wide');
- pick.onchange=async()=>{const file=pick.files[0];if(!file)return;
- try{if(file.size>100000000)throw Error('Choose a file smaller than 100 MB or use the CSV template.');const raw=await file.text();if(!pick.isConnected||!sheet.open)return;
- let rows=[];if(file.name.toLowerCase().endsWith('.csv'))rows=importer.parseCSV(raw,year).map((a,i)=>[importer.platforms[i],a]).filter(([,a])=>a.some(x=>x!==null));
+ pick.onchange=async()=>{const files=[...pick.files],file=files[0];if(!file)return;err.textContent='';
+ try{const isCSV=f=>f.name.toLowerCase().endsWith('.csv');if(files.some(f=>f.name.toLowerCase().endsWith('.zip')))throw Error('Unzip the export first, then choose the conversations file inside.');if(files.length>1&&files.some(isCSV))throw Error('Choose one CSV, or several JSON parts.');if(files.reduce((t,f)=>t+f.size,0)>100000000)throw Error('Choose files smaller than 100 MB in total or use the CSV template.');const raw=await Promise.all(files.map(f=>f.text()));if(!pick.isConnected||!sheet.open)return;
+ let rows=[];if(isCSV(file))rows=importer.parseCSV(raw[0],year).map((a,i)=>[importer.platforms[i],a]).filter(([,a])=>a.some(x=>x!==null));
  else{const r=importer.tally(raw,year);rows=[[importer.platforms[r.platform],r.data]]}
  if(new Set([...platforms().filter(k=>sources[k]!=='Demo'),...rows.map(r=>r[0])]).size>10)throw Error('The story fits ten platforms. Remove one and retry.');
  openPanel('Review import','Replace matching platforms for '+year+' and remove all demo values. Other personal counts will stay.');
  for(const [n,a] of rows)node(content,'p',n+' · '+fmt(a.reduce((x,y)=>x+(y||0),0))+' prompts · '+a.filter(x=>x!==null).length+'/12 months','warning');
+ if(rows.some(([,a])=>a.includes(null)))node(content,'p','Months outside your file stay blank and the total is marked “At least”. If you sent nothing in those months, enter 0 for them afterwards.','tip');
  button(content,'Use these counts',()=>{clearDemo();for(const [n,a] of rows)put(n,a.reduce((x,y)=>x+(y||0),0),a,a.includes(null)?'Partial':'Counted');sheet.close();render()},'primary');
  button(content,'Keep current counts',()=>sheet.close(),'wide')
  }catch(e){err.textContent='Couldn’t read this file. '+(e instanceof SyntaxError?'Select a valid conversations.json.':e.message)+' Your previous counts are safe.';pick.value=''}
@@ -94,7 +98,7 @@ $('clear').onclick=()=>{if(sample()){resetCounts();add();return}openPanel('Clear
 $('year').onchange=()=>{const next=Number($('year').value);$('year').value=year;const go=()=>{year=next;$('year').value=year;resetCounts();sheet.close()};if(!platforms().length||sample()){go();return}openPanel('Switch to '+next+'?','Changing year clears your counts so years never mix.');button(content,'Switch year',go,'primary')};
 for(let y=Math.max(2026,new Date().getFullYear());y>=2020;y--)$('year').add(new Option(y,y));$('year').value=year;
 $('add').onclick=add;$('import').onclick=importPanel;
-$('privacy').onclick=()=>{openPanel('Your privacy','Your photos and count files are processed in this tab. Prompt Wrapped does not upload them or save them to an account. Reloading clears your draft.');node(content,'p','The public link opens a fresh demo for everyone. Only share an exported image if you want others to see your data.');node(content,'p','Independent project. Icons by LobeHub. Fonts by the Inter and Barlow projects.');for(const [n,f] of [['Icon licence','lobe-icons-MIT'],['Inter licence','inter-OFL'],['Barlow licence','barlow-condensed-OFL']]){let a=node(content,'a',n,'wide');a.href='assets/'+f+'.txt';a.target='_blank'}};
+$('privacy').onclick=()=>{openPanel('Your privacy','Your photos and count files are processed in this tab. Prompt Wrapped does not upload them or save them to an account. Your counts and layout stay in this tab until you close it. Photos are not kept after a reload.');node(content,'p','The public link opens a fresh demo for everyone. Only share an exported image if you want others to see your data.');node(content,'p','Independent project. Icons by LobeHub. Fonts by the Inter and Barlow projects.');for(const [n,f] of [['Icon licence','lobe-icons-MIT'],['Inter licence','inter-OFL'],['Barlow licence','barlow-condensed-OFL']]){let a=node(content,'a',n,'wide');a.href='assets/'+f+'.txt';a.target='_blank'}};
 function presetsPanel(){
  openPanel('Presets','Choose a layout. Move widgets afterwards to personalise it.');
  const grid=node(content,'div','','presetgrid'),original=model;
@@ -108,7 +112,7 @@ function presetsPanel(){
 }
 let localURL;
 function photoPanel(){
- openPanel('Story photo','Choose a photo from your device. The original file is unchanged.');
+ openPanel('Story photo','Choose a photo from your device. The original file is unchanged.',!!localURL);
  button(content,'Choose photo',()=>$('upload').click(),'primary');
  if(localURL){
  for(const [key,label,max] of [['zoom','Zoom',3],['x','Horizontal position',1],['y','Vertical position',1]]){let l=node(content,'label',label),range=node(l,'input');range.type='range';range.min=key==='zoom'?1:0;range.max=max;range.step=.01;range.value=crop[key];range.oninput=()=>{crop[key]=+range.value;draw()}}
@@ -117,14 +121,28 @@ function photoPanel(){
 }
 $('upload').onchange=async e=>{const f=e.target.files[0];if(!f)return;const url=URL.createObjectURL(f);e.target.value='';let tmp=new Image();tmp.src=url;
  try{await tmp.decode();if(localURL)URL.revokeObjectURL(localURL);localURL=url;crop={x:.5,y:.5,zoom:1};img.src=url;sheet.close();notice('Photo added. Open Photo to adjust the crop.')}
- catch{URL.revokeObjectURL(url);node(content,'p','Choose a readable JPEG, PNG or WebP photo.','error')}
+ catch{URL.revokeObjectURL(url);content.querySelector('.error')?.remove();node(content,'p','This photo can’t be opened here. Choose a JPEG, PNG or WebP.','error').setAttribute('role','alert')}
 };
 for(const [n,handler] of [['Photo',photoPanel],['Presets',presetsPanel],['Widgets',widgets],['Colour',colour],['Move',place]]){const b=button($('tools'),n,handler);b.id=n.toLowerCase()+'Tools';b.insertAdjacentHTML('afterbegin',icon(n))}
-function enterEditor(){document.body.classList.add('editing');if(matchMedia('(max-width:760px)').matches)window.scrollTo(0,0);canvas.focus();draw()}
-$('create').onclick=enterEditor;
-$('back').onclick=()=>{document.body.classList.remove('editing');window.scrollTo(0,0)};
+const phone=matchMedia('(max-width:760px)');
+function showEditor(on){document.body.classList.toggle('editing',on);if(phone.matches)window.scrollTo(0,0);if(on){canvas.focus({preventScroll:phone.matches});draw()}}
+// The editor is its own history step on phones, so the Back gesture returns to Counts instead of leaving the app.
+$('create').onclick=()=>{if(phone.matches&&!history.state?.editor)history.pushState({editor:true},'');showEditor(true)};
+$('back').onclick=()=>{if(history.state?.editor)history.back();else showEditor(false)};
+window.onpopstate=()=>{if(sheet.open)sheet.close();showEditor(!!history.state?.editor)};
+// Counts and layout survive a reload in this tab only. Photos are never stored.
+const draftKey='prompt-wrapped-draft';
+function persist(){try{sessionStorage.setItem(draftKey,JSON.stringify({v:1,year,names,counts,monthly,sources,model:{...model,selected:null},photo:!!localURL}))}catch{}}
+function restore(){
+ try{const d=JSON.parse(sessionStorage.getItem(draftKey));if(d?.v!==1||!d.model.list.every(k=>dims[k])||!Object.keys(dims).every(k=>d.model.pos[k]))return;
+ year=d.year;$('year').value=year;names.splice(0,names.length,...d.names);
+ for(const [to,from] of [[counts,d.counts],[monthly,d.monthly],[sources,d.sources]]){for(const k in to)delete to[k];Object.assign(to,from)}
+ model=d.model;if(d.photo)notice('Your counts and layout are back. Add your photo again.');
+ }catch{}
+}
+addEventListener('pagehide',persist);document.addEventListener('visibilitychange',()=>{if(document.hidden)persist()});
 async function shareLink(){
- const url=location.protocol==="file:"?"https://prompt-pace.sacredlens512.chatgpt.site/":location.origin+location.pathname;
+ const url=location.protocol==="file:"?"https://maheepa98.github.io/prompt-wrapped/":location.origin+location.pathname;
  if(navigator.share)try{await navigator.share({title:'Prompt Wrapped',text:'Make your own AI year in review',url});return}catch(e){if(e.name==='AbortError')return}
  try{await navigator.clipboard.writeText(url);notice('App link copied. Your photo and counts stay private.')}catch{openPanel('Share Prompt Wrapped','Copy the link below. It opens a fresh demo.');let i=node(content,'input');i.value=url;i.readOnly=true;i.select()}
 }
@@ -133,11 +151,11 @@ $('save').onclick=async()=>{if(!platforms().length)return;
  try{await document.fonts.ready;await img.decode();draw(true);
  const blob=await new Promise(res=>canvas.toBlob(res,'image/png'));draw();if(!blob)throw Error();
  const f=new File([blob],'Prompt-Wrapped-'+year+'.png',{type:'image/png'});download(f,f.name);
- openPanel('Your story is ready','1080 × 1920 PNG · Check your downloads.');const mini=node(content,'img');mini.style='display:block;width:125px;margin:0 auto;border-radius:12px';mini.alt='Exported story';mini.src=URL.createObjectURL(blob);sheet.addEventListener('close',()=>URL.revokeObjectURL(mini.src),{once:true});
+ openPanel('Your story is ready',navigator.canShare?.({files:[f]})?'1080 × 1920 PNG. Check your downloads, or use Share image to save it to Photos or post it.':'1080 × 1920 PNG. Check your downloads. Nothing there? Press and hold the picture to save it, or open this page in Safari or Chrome.');const mini=node(content,'img');mini.style='display:block;width:125px;margin:0 auto;border-radius:12px';mini.alt='Exported story';mini.src=URL.createObjectURL(blob);sheet.addEventListener('close',()=>URL.revokeObjectURL(mini.src),{once:true});
  if(navigator.canShare?.({files:[f]}))button(content,'Share image',async()=>{try{await navigator.share({files:[f]})}catch(e){if(e.name!=='AbortError')node(content,'p','Share the PNG from your downloads.')}},'primary');
  button(content,'Download again',()=>download(f,f.name),'wide');button(content,'Keep editing',()=>sheet.close(),'wide');button(content,'Share app link',()=>{sheet.close();shareLink()},'wide');
  }catch{draw();openPanel('Couldn’t save','Your draft is still here. Check your photo and try again.');button(content,'Try again',()=>{sheet.close();$('save').click()},'primary')}
 }
 img.onload=()=>draw();img.src='assets/run.jpg';
 document.fonts.load('700 44px Pace');document.fonts.load('700 12px Inter');document.fonts.ready.then(()=>draw());
-render();
+restore();render();if(history.state?.editor&&phone.matches)showEditor(true);

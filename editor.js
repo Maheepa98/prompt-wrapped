@@ -10,7 +10,7 @@ function remember(){historyStack.push(JSON.stringify(model));if(historyStack.len
 function clamp(k){const p=model.pos[k],[w,h]=dims[k];p.x=Math.min(306-w-2,Math.max(2,p.x));p.y=Math.min(544-h-2,Math.max(2,p.y))}
 function round(x,y,w,h,r,col){c.fillStyle=col;c.beginPath();c.roundRect(x,y,w,h,r);c.fill()}
 function txt(t,x,y,s=12,col='white',font='Inter',align='left'){c.fillStyle=col;c.textAlign=align;c.font='700 '+s+'px '+font;c.textBaseline='top';c.fillText(t,x,y)}
-function logo(n,x,y,s,col){c.save();c.translate(x,y);c.scale(s/24,s/24);c.fillStyle=col;if(Object.hasOwn(platformMarks,n))c.fill(new Path2D(platformMarks[n]),'evenodd');else{round(0,0,24,24,6,col);txt(n[0].toUpperCase(),12,3,17,'#28282c','Inter','center')};c.restore()}
+function logo(n,x,y,s,col){c.save();c.translate(x,y);c.scale(s/24,s/24);c.fillStyle=col;if(Object.hasOwn(platformMarks,n))c.fill(new Path2D(platformMarks[n]),'evenodd');else{round(0,0,24,24,6,col);txt([...n][0].toUpperCase(),12,3,17,'#28282c','Inter','center')};c.restore()}
 const fmt=n=>n.toLocaleString('en-US');
 let crop={x:.5,y:.5,zoom:1};function draw(clean=false){
  if(!img.naturalWidth||!img.complete)return;
@@ -33,8 +33,8 @@ let crop={x:.5,y:.5,zoom:1};function draw(clean=false){
  if(!clean){$('hint').textContent=model.selected?model.selected+' selected · Tap the photo to deselect':model.list.length?'Drag any widget to move it. Tap to select.':'Photo only · Choose a template to add stats';document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',JSON.stringify(presets[b.textContent])===JSON.stringify(model.list)))}
 }
 function point(e){let b=canvas.getBoundingClientRect();return [(e.clientX-b.left)*306/b.width,(e.clientY-b.top)*544/b.height]}
-canvas.onpointerdown=e=>{if(drag||!e.isPrimary)return;const [x,y]=point(e),k=[...model.list].reverse().find(k=>{const p=model.pos[k];return x>=p.x-3&&y>=p.y-2&&x<=p.x+dims[k][0]+3&&y<=p.y+dims[k][1]+3});model.selected=k||null;if(k){canvas.setPointerCapture(e.pointerId);drag={id:e.pointerId,k,x:x-model.pos[k].x,y:y-model.pos[k].y,moved:false}}draw()};
-canvas.onpointermove=e=>{if(!drag||e.pointerId!==drag.id)return;const [x,y]=point(e),p=model.pos[drag.k];if(!drag.moved){remember();drag.moved=true}p.x=x-drag.x;p.y=y-drag.y;draw()};
+canvas.onpointerdown=e=>{if(drag||!e.isPrimary)return;const [x,y]=point(e),hit=pad=>[...model.list].reverse().find(k=>{const p=model.pos[k];return x>=p.x-pad&&y>=p.y-pad&&x<=p.x+dims[k][0]+pad&&y<=p.y+dims[k][1]+pad}),k=platforms().length?hit(2)||hit(12):null;model.selected=k||null;if(k){canvas.setPointerCapture(e.pointerId);drag={id:e.pointerId,k,x:x-model.pos[k].x,y:y-model.pos[k].y,sx:x,sy:y,moved:false}}draw()};
+canvas.onpointermove=e=>{if(!drag||e.pointerId!==drag.id)return;const [x,y]=point(e),p=model.pos[drag.k];if(!drag.moved){if(Math.hypot(x-drag.sx,y-drag.sy)<4)return;remember();drag.moved=true}p.x=x-drag.x;p.y=y-drag.y;draw()};
 canvas.onlostpointercapture=canvas.onpointercancel=canvas.onpointerup=e=>{if(drag&&e.pointerId===drag.id)drag=null};
 function move(dx,dy){if(!active().length)return;remember();active().forEach(k=>{model.pos[k].x+=dx;model.pos[k].y+=dy});draw()}
 const directions={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowDown:[0,1],ArrowUp:[0,-1]};
@@ -45,9 +45,14 @@ function setList(keys){if(keys.includes('Monthly pace')&&!hasPace()){widgets();r
 $('reset').onclick=()=>{remember();if(model.selected)model.pos[model.selected]=initial()[model.selected];else model={pos:initial(),list:[...presets.Minimal],selected:null};draw()};
 $('undo').onclick=()=>{if(historyStack.length)model=JSON.parse(historyStack.pop());$('undo').disabled=!historyStack.length;draw()};
 const sheet=$('sheet'),content=$('content');$('done').onclick=()=>sheet.close();sheet.onclick=e=>{if(e.target===sheet&&e.clientY<sheet.getBoundingClientRect().top)sheet.close()};
-function openPanel(title,desc){$('title').textContent=title;content.replaceChildren();const p=document.createElement('p');p.textContent=desc;content.append(p);sheet.scrollTop=0;if(!sheet.open)sheet.showModal()}
-function enable(){if(!model.list.length)setList(presets.Minimal)}
-function colour(){enable();const ks=active(),p=model.pos[ks[0]];openPanel('Widget colour',model.selected||'All visible widgets');const opts=document.createElement('div');opts.id='options';content.append(opts);
+function openPanel(title,desc,live=false){document.body.classList.toggle('live',live);$('title').textContent=title;content.replaceChildren();const p=document.createElement('p');p.textContent=desc;content.append(p);sheet.scrollTop=0;if(!sheet.open)sheet.showModal();fitPreview()}
+// Keep the photo visible above Photo, Colour and Move so changes can be seen as they happen.
+function fitPreview(){document.body.style.setProperty('--sheet',sheet.offsetHeight+'px')}
+if(window.ResizeObserver)new ResizeObserver(fitPreview).observe(sheet);
+sheet.addEventListener('close',()=>{document.body.classList.remove('live');drafts={}});
+let drafts={};
+function needsWidget(title){if(model.list.length)return false;openPanel(title,'This layout shows only your photo. Add a widget first.');button(content,'Choose widgets',widgets,'primary');return true}
+function colour(){if(needsWidget('Widget colour'))return;const ks=active(),p=model.pos[ks[0]];openPanel('Widget colour',model.selected||'All visible widgets',true);const opts=document.createElement('div');opts.id='options';content.append(opts);
  pal.forEach(([n,h],i)=>{let on=ks.every(k=>model.pos[k].color===i);const b=button(opts,n,()=>{remember();ks.forEach(k=>model.pos[k].color=i);draw();colour()},on?'checked':'');b.setAttribute('aria-pressed',on);b.innerHTML='<i style="--c:#'+h+';color:'+([2,9].includes(i)?'white':'#111')+'">'+(on?'✓':'')+'</i>'+n});
  button(content,p.back?'Remove backing':'Add backing for contrast',()=>{remember();const v=!p.back;ks.forEach(k=>model.pos[k].back=v);draw();colour()},'wide')}
 function arrange(){
@@ -85,7 +90,7 @@ function widgets(){
  button(r,'Arrange',()=>{remember();arrange();draw();sheet.close()}).disabled=!model.list.length;
 }
 
-function place(){enable();openPanel('Place widgets','Drag directly on the photo or select a widget here to make small adjustments.');for(const k of model.list)button(content,k,()=>{model.selected=k;draw();place()},'wide'+(model.selected===k?' active':''));const el=document.createElement('p');el.className='row';content.append(el);Object.entries(directions).forEach(([k,d],i)=>button(el,['←','→','↓','↑'][i],()=>move(...d.map(x=>x*4))).setAttribute('aria-label',k));button(content,'Reset position',()=>{remember();active().forEach(k=>Object.assign(model.pos[k],{x:16,y:initial()[k].y}));draw()},'wide')}
+function place(){if(needsWidget('Place widgets'))return;openPanel('Place widgets',model.selected?'Moving '+model.selected+'.':'Moving all widgets. Pick one to move it alone.',true);const pick=document.createElement('div');pick.className='chips';content.append(pick);for(const k of model.list)button(pick,k,()=>{model.selected=model.selected===k?null:k;draw();place()},'wide'+(model.selected===k?' active':'')).setAttribute('aria-pressed',model.selected===k);const el=document.createElement('p');el.className='row nudge';content.append(el);Object.entries(directions).forEach(([k,d],i)=>button(el,['←','→','↓','↑'][i],()=>move(...d.map(x=>x*4))).setAttribute('aria-label','Move '+k.slice(5).toLowerCase()));button(content,'Reset position',()=>{remember();active().forEach(k=>Object.assign(model.pos[k],{x:16,y:initial()[k].y}));draw()},'wide')}
 const toolsInfo={
 ChatGPT:['In your personal account, open Settings → Data controls → Export data. Request the export and download it from the email.','Review the saved chats for 2026. Count your own messages, including follow-ups. Deleted chats may be missing.','https://help.openai.com/en/articles/7260999-exporting-your-chatgpt-history-and-data'],
 Claude:['On the web or desktop app, open Settings → Privacy and request your data export.','Review the conversation records. Count only 2026 messages you sent. Skip Claude replies and automatic actions.','https://support.claude.com/en/articles/9450526-export-your-claude-data'],
@@ -97,4 +102,3 @@ const sources=Object.fromEntries(names.map(n=>[n,counts[n]===null?'Counted':'Dem
 const monthly={ChatGPT:[208,249,361,305,449,631,553,733,582,716,484,421],Figma:[25,52,89,32,58,127,153,281,126,154,91,110]};
 const paceTools=()=>platforms().filter(n=>monthly[n]&&monthly[n].every(x=>x!==null)),hasPace=()=>!!paceTools().length;
 const statusLabel=()=>sample()?'Demo data':platforms().some(n=>sources[n]==='Estimate')?'Estimated':platforms().some(n=>sources[n]==='Partial')?'At least':'Recorded';
-function num(v){return v===''?null:Math.min(999999,Math.max(0,Math.round(+v)))}

@@ -1,8 +1,8 @@
 # Prompt Wrapped
 
-[![Prompt Wrapped. Your year in prompts. A sample photo story showing 9,394 demo prompts.](assets/social.jpg)](https://prompt-pace.sacredlens512.chatgpt.site/)
+[![Prompt Wrapped. Your year in prompts. A sample photo story showing 9,394 demo prompts.](assets/social.jpg)](https://maheepa98.github.io/prompt-wrapped/)
 
-**[Make your story](https://prompt-pace.sacredlens512.chatgpt.site/)** · Free to use and share · No account required
+**[Make your story](https://maheepa98.github.io/prompt-wrapped/)** · Free to use and share · No account required
 
 How many prompts did you send this year? Turn your AI activity into a photo story you can share from your phone or desktop.
 
@@ -13,7 +13,7 @@ How many prompts did you send this year? Turn your AI activity into a photo stor
 3. Choose **Create story**. Add your own photo, select a preset, then drag the widgets wherever they fit. Use **Colour** for contrast or **Move** for finer positioning.
 4. **Save story** downloads a 1080 × 1920 PNG. **Share link** opens the app with fresh sample data for the next person.
 
-On desktop, counts and the live preview appear side by side. On mobile, use **Counts** to return from the editor without losing your work. Save before refreshing or closing the tab.
+On desktop, counts and the live preview appear side by side. On mobile, use **Counts** to return from the editor without losing your work. Counts and layout survive a refresh. Save your story before closing the tab.
 
 ## What counts as a prompt?
 
@@ -21,7 +21,7 @@ One message you send, including a follow-up. Skip AI replies. The app never sign
 
 - **Manual entry** supports up to ten tools, including custom names. Use 0 for a known zero and leave missing months blank. Mark incomplete data as Partial or approximate totals as Estimate.
 - **CSV** uses the in-app template for ChatGPT, Claude, Gemini, Grok and Figma. Use one row per month of your selected year. Monthly pace includes only tools with all twelve months filled.
-- **JSON** accepts compatible unzipped ChatGPT or Claude conversations.json files up to 100 MB. The importer uses local dates, filters for user messages and skips repeated message IDs. It can only count what's in your file. Deleted history, edited branches and changing export formats can affect totals.
+- **JSON** accepts unzipped ChatGPT or Claude conversation files, up to 100 MB in total. Select all parts together if your export was split. The importer uses local dates, filters for user messages and skips repeated message IDs. Months outside the file’s history stay blank. It can only count what's in your file. Deleted history, edited branches and changing export formats can affect totals.
 
 ## Privacy
 
@@ -35,11 +35,7 @@ The app is plain HTML, CSS and JavaScript. Download and unzip the source, then r
 python3 -m http.server 8000 --bind 127.0.0.1
 ```
 
-Open [localhost:8000](http://localhost:8000). No build or dependency installation is needed. Run the importer tests with Node.js 20 or later.
-
-```sh
-node --test tests/*.test.cjs
-```
+Open [localhost:8000](http://localhost:8000). No build or dependency installation is needed.
 
 ## Credits
 
