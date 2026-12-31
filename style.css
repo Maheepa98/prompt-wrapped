@@ -77,3 +77,4 @@ dialog::backdrop{background:#12141b59}dialog header{position:sticky;background:v
  .live.editing #photo{position:fixed;z-index:1;top:12px;left:50%;transform:translateX(-50%);width:auto;height:min(calc(100dvh - var(--sheet,50dvh) - 24px),620px);max-width:calc(100% - 36px)}
  .live dialog{max-height:62dvh}
 }
+#perday{display:block;margin-bottom:9px;font-size:.9rem}.chips .wide{min-width:58px}.value{color:var(--rust)}input[type=range]{padding:0;background:none;accent-color:var(--orange)}

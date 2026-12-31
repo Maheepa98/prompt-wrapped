@@ -17,6 +17,12 @@ function count(value) {
  if(!/^\d{1,7}$/.test(str))throw Error('Use whole numbers from 0 to 9,999,999.');
  return Number(str);
 }
+// Typical use scaled to a year, rounded to two significant figures so it never looks exact.
+function estimate(perDay,daysPerWeek,monthsUsed){
+ const n=perDay*daysPerWeek*monthsUsed*52/12;if(!n)return 0;
+ const step=Math.max(1,10**(Math.floor(Math.log10(n))-1));
+ return Math.min(9999999,Math.round(n/step)*step);
+}
 function blank(){return platforms.map(()=>months.map(()=>null))}
 function summary(data) {
  const sum=a=>a.reduce((x,y)=>x+(y??0),0);
@@ -96,5 +102,5 @@ function tally(texts,year){
  // Months outside the file's history are unknown, not zero.
  return {platform,data:data.map((n,i)=>year*12+i<first||year*12+i>last?null:n)};
 }
-return {platforms,months,parseCSV,tally,count,csv,blank,demo,summary};})();
+return {estimate,platforms,months,parseCSV,tally,count,csv,blank,demo,summary};})();
 if(typeof module!=="undefined" && module.exports)module.exports=importer;

@@ -26,7 +26,7 @@ function render(){
  node(m,'small',sources[n]==='Partial'?'Partial':sources[n]==='Estimate'?'Estimated':monthly[n]?'12 months':'Year total');e.insertAdjacentHTML('beforeend',icon('more'));
  const h=button(r,'Find my count',()=>tips(n),'help');h.insertAdjacentHTML('beforeend',icon('info'));h.setAttribute('aria-label','Find my count for '+n);
  }
- if(!list.length){node($('fields'),'p','Add a platform to start. Leave missing counts blank. Use 0 only if you sent no messages.','warning')}
+ if(!list.length){node($('fields'),'p','Add a platform to start. No records? Use Quick estimate. Leave missing counts blank. Use 0 only if you sent no messages.','warning')}
  $('total').textContent=list.length?fmt(all()):'—';$('tag').textContent=sample()?'Demo data':list.length?'Your data':'No counts yet';$('clear').textContent=sample()?'Start fresh':'Clear counts';$('clear').disabled=!list.length;
  $('label').textContent=({'Estimated':'Estimated prompts','At least':'At least'})[statusLabel()]||'Total prompts';
  $('included').textContent=list.length+' platform'+(list.length===1?'':'s');
@@ -49,7 +49,8 @@ function tips(n){
  for(let i=0;i<2;i++){node(content,'b',i?'Count your sends':'Find your history');node(content,'p',a[i].replaceAll('2026',String(year)),'tip')}
  node(content,'p','Exclude replies and duplicate entries. Leave unknowns blank. Keep your chat files private.','warning');
  if(a[2]){let link=node(content,'a','Official guide');link.href=a[2];link.target='_blank';link.rel='noopener noreferrer'}
- button(content,'Enter count',()=>edit(n),'primary')
+ button(content,'Enter count',()=>edit(n),'primary');
+ button(content,'No records? Quick estimate',()=>quick(n),'wide')
 }
 function put(n,val,series,quality){
  if(!names.includes(n))names.push(n);
@@ -60,7 +61,7 @@ function edit(n,tab=sources[n]!=='Demo'&&monthly[n]?1:0){
  const draft=drafts[n+tab];
  openPanel(n+' · '+year,sources[n]==='Demo'?'Sample numbers are shown. Saving your own count clears the demo set.':'Choose one source. Saving replaces this platform’s previous count.');
  const tabs=node(content,'div','','row');['Year','Months','Import'].forEach((m,i)=>button(tabs,m,()=>i===2?importPanel():edit(n,i),tab===i?'active':''));
- button(content,'Find my count',()=>tips(n),'wide');
+ const ways=node(content,'div','','row');button(ways,'Quick estimate',()=>quick(n));button(ways,'Find my count',()=>tips(n));
  const inputs=[],real=sources[n]!=='Demo';
  const grid=tab?node(content,'div','','months'):content;
  for(let j=0;j<(tab?12:1);j++){const l=node(grid,'label',tab?importer.months[j]:'Prompts in '+year);let field=node(l,'input');field.inputMode='numeric';field.placeholder=tab?'—':'Enter a total';field.maxLength=12;field.value=draft?draft.values[j]:real?((tab?monthly[n]?.[j]:counts[n])??''):'';inputs.push(field)}
@@ -72,6 +73,26 @@ function edit(n,tab=sources[n]!=='Demo'&&monthly[n]?1:0){
  const err=node(content,'div','','error');err.role='alert';
  button(content,'Use count',()=>{try{let a=inputs.map(f=>importer.count(f.value));if(a.every(x=>x===null))throw Error('Enter a count first.');const partial=a.includes(null);const total=a.reduce((x,y)=>x+(y||0),0),same=!tab&&real&&monthly[n]&&total===counts[n];clearDemo();put(n,total,tab?a:same?monthly[n]:null,partial&&s.value!=='Estimate'?'Partial':s.value);sheet.close();render()}catch(e){err.textContent=e.message}},'primary');
  if(counts[n]!=null)button(content,'Remove platform',()=>{const old=[counts[n],monthly[n],sources[n]];empty(n);sheet.close();render();notice(n+' removed',()=>{put(n,...old);render()})},'wide');
+}
+// Three rough answers give a usable total. It is always labelled Estimated.
+function quick(n){
+ const now=new Date(),limit=year===now.getFullYear()?now.getMonth()+1:12,a=drafts['quick'+n]||={day:null,days:5,months:limit};
+ openPanel('Quick estimate · '+n,'No records needed. Think of a normal week in '+year+'.');
+ node(content,'b','Prompts on a day you use it').id='perday';
+ const chips=node(content,'div','','chips');chips.setAttribute('role','group');chips.setAttribute('aria-labelledby','perday');
+ const picks=[5,15,30,50].map(v=>[v,button(chips,String(v),()=>{a.day=v;own.value='';show()},'wide')]);
+ const own=node(node(content,'label','Or type your own'),'input');own.inputMode='numeric';own.maxLength=6;own.placeholder='e.g. 80';
+ if(a.day&&!picks.some(([v])=>v===a.day))own.value=a.day;
+ const err=node(content,'div','','error');err.role='alert';
+ own.oninput=()=>{try{a.day=importer.count(own.value);err.textContent=''}catch{a.day=null;err.textContent='Use a whole number.'}show()};
+ const slider=(text,key,max)=>{const l=node(content,'label',text+' '),out=node(l,'span','','value'),r=node(l,'input');r.type='range';r.min=1;r.max=max;r.step=1;r.value=a[key];r.oninput=()=>{a[key]=+r.value;show()};return ()=>out.textContent=a[key]};
+ const labels=[slider('Days a week:','days',7),slider('Months you used it:','months',limit)];
+ const result=node(content,'p','','warning');result.setAttribute('role','status');
+ const save=button(content,'Use estimate',()=>{clearDemo();put(n,importer.estimate(a.day,a.days,a.months),null,'Estimate');sheet.close();render()},'primary');
+ node(content,'p',counts[n]!=null&&sources[n]!=='Demo'?'This replaces your current '+n+' count of '+fmt(counts[n])+'.':'Your story will say “Estimated”. You can replace it with a real count later.','tip');
+ function show(){picks.forEach(([v,b])=>{b.classList.toggle('active',a.day===v);b.setAttribute('aria-pressed',a.day===v)});labels.forEach(f=>f());
+  save.disabled=!a.day;result.textContent=a.day?'About '+fmt(importer.estimate(a.day,a.days,a.months))+' prompts in '+year:'Choose a daily amount to see your estimate.'}
+ show();
 }
 function download(blob,filename){const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000)}
 function importPanel(){

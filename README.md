@@ -19,6 +19,7 @@ On desktop, counts and the live preview appear side by side. On mobile, use **Co
 
 One message you send, including a follow-up. Skip AI replies. The app never signs in to your AI accounts.
 
+- **Quick estimate** turns a normal week into a rounded yearly total. It is always labelled Estimated.
 - **Manual entry** supports up to ten tools, including custom names. Use 0 for a known zero and leave missing months blank. Mark incomplete data as Partial or approximate totals as Estimate.
 - **CSV** uses the in-app template for ChatGPT, Claude, Gemini, Grok and Figma. Use one row per month of your selected year. Monthly pace includes only tools with all twelve months filled.
 - **JSON** accepts unzipped ChatGPT or Claude conversation files, up to 100 MB in total. Select all parts together if your export was split. The importer uses local dates, filters for user messages and skips repeated message IDs. Months outside the file’s history stay blank. It can only count what's in your file. Deleted history, edited branches and changing export formats can affect totals.
